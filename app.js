@@ -6,10 +6,15 @@
   var MONTHS = ['Tammikuu', 'Helmikuu', 'Maaliskuu', 'Huhtikuu', 'Toukokuu', 'Kesäkuu', 'Heinäkuu', 'Elokuu', 'Syyskuu', 'Lokakuu', 'Marraskuu', 'Joulukuu'];
   var ACCENTS = ['#C6F16B', '#B9A7FF', '#7FE0D0', '#FFB86B'];
   var TILES = 7;
+  var TYPES = {
+    Expenses: { title: 'Uusi ostos', save: 'Tallenna ostos', account: 'Maksettu tililtä', pick: 'Valitse maksutili' },
+    Income: { title: 'Uusi tulo', save: 'Tallenna tulo', account: 'Tuli tilille', pick: 'Valitse tili' },
+    Savings: { title: 'Uusi säästö', save: 'Tallenna säästö', account: 'Siirretty tililtä', pick: 'Valitse tili' }
+  };
 
   var S = {
     me: null, lists: null, month: null, recent: [], usage: {}, loadedAt: 0,
-    form: { amount: '', category: '', carType: '', shop: '', custom: false, account: '', note: '', date: today() }
+    form: { type: 'Expenses', amount: '', category: '', carType: '', shop: '', custom: false, account: '', note: '', date: today() }
   };
 
   // ------------------------------------------------------------------ helpers
@@ -32,7 +37,17 @@
     if (!/^\d{1,5}(\.\d{1,2})?$/.test(s)) return NaN;
     return Number(s);
   }
-  function category(name) { return (S.lists && S.lists.categories || []).find(function (c) { return c.name === name; }); }
+  function category(name, type) {
+    var list = S.lists && S.lists.categories || [];
+    return list.find(function (c) { return c.name === name && (!type || !c.type || c.type === type); }) || list.find(function (c) { return c.name === name; });
+  }
+  function catIcon(c, type) {
+    if (c && c.icon && c.icon !== 'dots') return c.icon;
+    var t = (c && c.type) || type;
+    if (S.lists && c && c.name === S.lists.bonusCategory) return 'coins';
+    return t === 'Income' ? 'wallet' : t === 'Savings' ? 'piggy' : (c ? c.icon : 'dots');
+  }
+  function accountKey(type) { return 'bq:account:' + (S.me ? S.me.name : '') + (type && type !== 'Expenses' ? ':' + type : ''); }
   function accountLabel(a) { return a.replace(/^Luottokortti\s+/i, ''); }
   function accountIcon(a) { return /^Luottokortti/i.test(a) ? 'card' : /^Käteinen/i.test(a) ? 'cash' : 'wallet'; }
   function vibrate(ms) { try { if (navigator.vibrate) navigator.vibrate(ms); } catch (e) { /* not supported */ } }
@@ -55,7 +70,7 @@
     if (data.recent) S.recent = data.recent;
     S.loadedAt = Date.now();
     Store.set('bq:cache', { me: S.me, lists: S.lists, usage: S.usage, month: S.month, recent: S.recent, at: S.loadedAt });
-    if (!S.form.account && S.me) S.form.account = Store.get('bq:account:' + S.me.name, '');
+    if (!S.form.account && S.me) S.form.account = Store.get(accountKey(S.form.type), '');
     renderAll();
   }
 
@@ -102,7 +117,15 @@
 
   // ------------------------------------------------------------------ rendering
   function renderAll() {
-    renderHeader(); renderMonth(); renderCats(); renderCarTypes(); renderShops(); renderAccounts(); renderDate(); renderRecent(); renderBanner(); renderSave();
+    renderType(); renderHeader(); renderMonth(); renderCats(); renderCarTypes(); renderShops(); renderAccounts(); renderDate(); renderRecent(); renderBanner(); renderSave();
+  }
+
+  function renderType() {
+    var ty = S.form.type;
+    document.querySelectorAll('#types [data-type]').forEach(function (b) { b.setAttribute('aria-checked', String(b.dataset.type === ty)); });
+    $('title').textContent = TYPES[ty].title;
+    $('accountLabel').textContent = TYPES[ty].account;
+    $('shopBlock').hidden = ty !== 'Expenses';
   }
 
   function renderHeader() {
@@ -116,13 +139,17 @@
 
   /** Expenses waiting in the queue count towards this month right away. */
   function pendingSpend() {
-    var month = today().slice(0, 7), total = 0, byCat = {};
+    var month = today().slice(0, 7), total = 0, byCat = {}, income = 0, savings = 0;
+    var bonus = S.lists ? S.lists.bonusCategory : '';
     Queue.items.forEach(function (q) {
       if (q.action !== 'add' || q.error || !q.entry || q.entry.date.slice(0, 7) !== month) return;
       var a = amountValue(q.entry.amount); if (!(a > 0)) return;
-      total += a; byCat[q.entry.category] = (byCat[q.entry.category] || 0) + a;
+      var ty = q.entry.type || 'Expenses';
+      if (ty === 'Income') { income += a; if (bonus && q.entry.category === bonus) savings += a; }
+      else if (ty === 'Savings') savings += a;
+      else { total += a; byCat[q.entry.category] = (byCat[q.entry.category] || 0) + a; }
     });
-    return { total: total, byCat: byCat };
+    return { total: total, byCat: byCat, income: income, savings: savings };
   }
 
   function renderMonth() {
@@ -135,12 +162,12 @@
     var html;
     if (typeof S.month.available === 'number') {
       // real money in hand this month: income received − expenses − savings (queued purchases included)
-      var avail = S.month.available - p.total;
+      var avail = S.month.available - p.total + p.income - p.savings;
       html = '<div class="month-head"><span class="muted small">' + MONTHS[m] + '</span>' +
         '<span class="muted small">' + (left >= 0 ? 'budjettia jäljellä <strong>' + eur(left) + '</strong>' : 'budjetti ylittyi <strong class="over">' + eur(-left) + '</strong>') + '</span></div>' +
         '<div class="avail"><span class="avail-label">Rahaa käytettävissä</span><span class="avail-value' + (avail < 0 ? ' over' : '') + '">' + eur(avail) + '</span></div>' +
-        '<div class="flow"><span>Tulot <b>' + eur(S.month.income) + '</b></span><span>Menot <b>' + eur(spent) + '</b></span><span>Säästöt <b>' + eur(S.month.savings) + '</b></span></div>' +
-        (S.month.incomeLeft > 0 ? '<div class="coming">' + Icon('clock') + '<span>Tuloja vielä tulossa <b>' + eur(S.month.incomeLeft) + '</b></span></div>' : '') +
+        '<div class="flow"><span>Tulot <b>' + eur(S.month.income + p.income) + '</b></span><span>Menot <b>' + eur(spent) + '</b></span><span>Säästöt <b>' + eur(S.month.savings + p.savings) + '</b></span></div>' +
+        (S.month.incomeLeft - p.income > 0 ? '<div class="coming">' + Icon('clock') + '<span>Tuloja vielä tulossa <b>' + eur(S.month.incomeLeft - p.income) + '</b></span></div>' : '') +
         '<div class="bar-label"><span>Menot ' + eur(spent) + ' / ' + eur(budget) + '</span><span>' + Math.round(pct) + ' %</span></div>' +
         '<div class="bar' + (left < 0 ? ' over' : '') + '"><i style="width:' + pct.toFixed(1) + '%"></i></div>';
     } else {
@@ -149,10 +176,19 @@
         '<div class="month-total">' + eur(spent) + ' <span>/ ' + eur(budget) + '</span></div>' +
         '<div class="bar' + (left < 0 ? ' over' : '') + '"><i style="width:' + pct.toFixed(1) + '%"></i></div>';
     }
-    var c = S.form.category && S.month.categories.find(function (x) { return x.name === S.form.category; });
-    if (c) {
+    var c = S.form.type === 'Expenses' && S.form.category && S.month.categories.find(function (x) { return x.name === S.form.category; });
+    if (S.form.type !== 'Expenses' && typeof S.month.income === 'number') {
+      var isInc = S.form.type === 'Income';
+      var got = isInc ? S.month.income + p.income : S.month.savings + p.savings;
+      var plan = isInc ? S.month.incomeBudget : S.month.savingsBudget;
+      var gp = plan > 0 ? Math.min(100, got / plan * 100) : 0;
+      var isBonus = isInc && S.lists && S.form.category === S.lists.bonusCategory;
+      html += '<div class="cat-line"><span><b>' + (isInc ? 'Tulot' : 'Säästöt') + '</b> ' + eur(got) + (plan ? ' / ' + eur(plan) : '') + '</span>' +
+        '<span>' + (isBonus ? 'lasketaan myös säästöksi' : (plan ? (got >= plan ? 'tavoite täynnä' : 'puuttuu ' + eur(plan - got)) : '')) + '</span></div>' +
+        '<div class="bar thin"><i style="width:' + gp.toFixed(1) + '%"></i></div>';
+    } else if (c) {
       var cs = c.spent + (p.byCat[c.name] || 0), cl = c.budget - cs, cp = c.budget > 0 ? Math.min(100, cs / c.budget * 100) : (cs > 0 ? 100 : 0);
-      var label = (category(c.name) || {}).label || c.name;
+      var label = (category(c.name, 'Expenses') || {}).label || c.name;
       html += '<div class="cat-line"><span><b>' + esc(label) + '</b> ' + eur(cs) + ' / ' + eur(c.budget) + '</span>' +
         '<span class="' + (cl < 0 ? 'over' : '') + '">' + (cl >= 0 ? 'jäljellä ' + eur(cl) : 'yli ' + eur(-cl)) + '</span></div>' +
         '<div class="bar thin' + (cl < 0 ? ' over' : '') + '"><i style="width:' + cp.toFixed(1) + '%"></i></div>';
@@ -166,8 +202,10 @@
   }
 
   function orderedCategories() {
-    var list = (S.lists ? S.lists.categories : []).slice();
-    list.sort(function (a, b) { return (S.usage[b.name] || 0) - (S.usage[a.name] || 0) || a.order - b.order; });
+    var ty = S.form.type;
+    var list = (S.lists ? S.lists.categories : []).filter(function (c) { return (c.type || 'Expenses') === ty; });
+    var use = function (c) { return S.usage[ty + '|' + c.name] || (ty === 'Expenses' ? S.usage[c.name] : 0) || 0; };
+    list.sort(function (a, b) { return use(b) - use(a) || a.order - b.order; });
     return list;
   }
 
@@ -175,21 +213,21 @@
     var el = $('cats');
     if (!S.lists) { el.innerHTML = new Array(8).join('<div class="tile skeleton"></div>') + '<div class="tile skeleton"></div>'; return; }
     var all = orderedCategories();
-    var shown = all.slice(0, TILES);
+    var shown = all.length <= TILES + 1 ? all.slice() : all.slice(0, TILES);
     if (S.form.category && !shown.some(function (c) { return c.name === S.form.category; })) {
-      shown[TILES - 1] = category(S.form.category);
+      shown[shown.length - 1] = category(S.form.category, S.form.type);
     }
     var rest = all.length - shown.length;
     el.innerHTML = shown.map(function (c) {
       return '<button type="button" class="tile" role="radio" aria-checked="' + (c.name === S.form.category) + '" data-cat="' + esc(c.name) + '">' +
-        Icon(c.icon) + '<span>' + esc(c.label) + '</span></button>';
+        Icon(catIcon(c, S.form.type)) + '<span>' + esc(c.label) + '</span></button>';
     }).join('') + (rest > 0 ? '<button type="button" class="tile more" data-more="1">' + Icon('plus') + '<span>' + rest + ' muuta</span></button>' : '');
     $('catHint').textContent = S.form.category ? '' : 'valitse yksi';
   }
 
   function renderCarTypes() {
     var el = $('carTypes');
-    var show = S.lists && S.form.category && S.form.category === S.lists.carCategory;
+    var show = S.lists && S.form.type === 'Expenses' && S.form.category && S.form.category === S.lists.carCategory;
     if (!show) { el.hidden = true; S.form.carType = ''; return; }
     var was = el.hidden;
     el.hidden = false;
@@ -211,7 +249,7 @@
   function renderAccounts() {
     var el = $('accounts');
     var accounts = S.lists ? S.lists.accounts.slice() : [];
-    var last = S.me ? Store.get('bq:account:' + S.me.name, '') : '';
+    var last = S.me ? Store.get(accountKey(S.form.type), '') : '';
     if (last && accounts.indexOf(last) > 0) { accounts.splice(accounts.indexOf(last), 1); accounts.unshift(last); }
     el.innerHTML = accounts.map(function (a) {
       return '<button type="button" class="chip" role="radio" aria-checked="' + (S.form.account === a) + '" data-account="' + esc(a) + '">' + Icon(accountIcon(a)) + esc(accountLabel(a)) + '</button>';
@@ -232,7 +270,7 @@
     if (!(a >= 0.01)) return 'Kirjoita summa';
     if (a > 20000) return 'Summa on liian suuri';
     if (!S.form.category) return 'Valitse kategoria';
-    if (!S.form.account) return 'Valitse maksutili';
+    if (!S.form.account) return TYPES[S.form.type].pick;
     return '';
   }
 
@@ -241,7 +279,7 @@
     var btn = $('save');
     if (btn.classList.contains('busy') || btn.classList.contains('done')) return;
     btn.disabled = !!m;
-    $('saveLabel').textContent = m || 'Tallenna ostos';
+    $('saveLabel').textContent = m || TYPES[S.form.type].save;
   }
 
   function renderRecent() {
@@ -260,14 +298,14 @@
     })).slice(0, 5);
     if (!rows.length) { el.innerHTML = '<div class="empty">Ei vielä kirjauksia tässä kuussa.</div>'; return; }
     el.innerHTML = rows.map(function (r) {
-      var c = category(r.category);
+      var c = category(r.category, r.type);
       var title = [r.shop, c ? c.label : r.category].filter(Boolean).join(' · ');
       var sub = [dayLabel(r.date), r.author, r.account ? accountLabel(r.account) : ''].filter(Boolean).join(' · ');
       var tag = r.error ? '<span class="tag">Vaatii korjausta</span>' : r.pending ? '<span class="tag">Odottaa lähetystä</span>' : '';
       var sign = r.type === 'Income' ? '+' : '';
-      return '<button type="button" class="row' + (r.own ? ' own' : '') + (r.pending ? ' pending' : '') + (r.type === 'Income' ? ' income' : '') + '"' +
+      return '<button type="button" class="row' + (r.own ? ' own' : '') + (r.pending ? ' pending' : '') + (r.type === 'Income' ? ' income' : '') + (r.type === 'Savings' ? ' savings' : '') + '"' +
         (r.canEdit ? ' data-edit="' + esc(r.qid || r.id) + '"' + (r.qid ? ' data-queued="1"' : '') : ' disabled') + '>' +
-        '<span class="row-icon">' + Icon(c ? c.icon : (r.type === 'Income' ? 'wallet' : 'dots')) + '</span>' +
+        '<span class="row-icon">' + Icon(catIcon(c, r.type)) + '</span>' +
         '<span class="row-main"><span class="row-title">' + esc(title || r.category) + '</span><span class="row-sub">' + esc(sub) + '</span>' + tag + '</span>' +
         '<span class="row-amount">' + sign + eur(r.amount, true) + '</span></button>';
     }).join('');
@@ -300,15 +338,15 @@
   }
 
   function resetForm() {
-    S.form.amount = ''; S.form.category = ''; S.form.carType = ''; S.form.shop = ''; S.form.custom = false; S.form.note = ''; S.form.date = today();
+    S.form.type = 'Expenses'; S.form.account = S.me ? Store.get(accountKey('Expenses'), '') : ''; S.form.amount = ''; S.form.category = ''; S.form.carType = ''; S.form.shop = ''; S.form.custom = false; S.form.note = ''; S.form.date = today();
     $('amount').value = ''; $('amount').className = ''; $('note').value = ''; $('customShop').value = '';
     renderAll();
   }
 
   function currentEntry(id) {
     return {
-      id: id || B.uuid(), date: S.form.date, type: 'Expenses', amount: S.form.amount, category: S.form.category,
-      carType: S.form.carType, shop: S.form.custom ? $('customShop').value.trim() : S.form.shop, account: S.form.account, note: $('note').value.trim()
+      id: id || B.uuid(), date: S.form.date, type: S.form.type, amount: S.form.amount, category: S.form.category,
+      carType: S.form.type === 'Expenses' ? S.form.carType : '', shop: S.form.type !== 'Expenses' ? '' : (S.form.custom ? $('customShop').value.trim() : S.form.shop), account: S.form.account, note: $('note').value.trim()
     };
   }
 
@@ -316,7 +354,7 @@
     if (missing()) return;
     var btn = $('save');
     var entry = currentEntry();
-    if (S.me) Store.set('bq:account:' + S.me.name, entry.account);
+    if (S.me) Store.set(accountKey(entry.type), entry.account);
     Queue.push({ action: 'add', entry: entry });
     celebrate(btn, entry);
     btn.classList.add('done'); btn.disabled = true;
@@ -358,8 +396,8 @@
     var spent = {};
     (S.month ? S.month.categories : []).forEach(function (c) { spent[c.name] = c; });
     var html = '<h2>Kaikki kategoriat</h2><div class="grid">' + orderedCategories().slice().sort(function (a, b) { return a.order - b.order; }).map(function (c) {
-      var m = spent[c.name], left = m ? m.budget - m.spent : 0;
-      return '<button type="button" class="tile" role="radio" aria-checked="' + (c.name === S.form.category) + '" data-pick="' + esc(c.name) + '">' + Icon(c.icon) +
+      var m = S.form.type === 'Expenses' ? spent[c.name] : null, left = m ? m.budget - m.spent : 0;
+      return '<button type="button" class="tile" role="radio" aria-checked="' + (c.name === S.form.category) + '" data-pick="' + esc(c.name) + '">' + Icon(catIcon(c, S.form.type)) +
         '<span>' + esc(c.label) + '</span>' + (m && m.budget ? '<small>' + (left >= 0 ? eur(left) + ' jäljellä' : eur(-left) + ' yli') + '</small>' : '') + '</button>';
     }).join('') + '</div>';
     openSheet(html, function (body) {
@@ -372,27 +410,28 @@
   }
 
   function editForm(r, queued) {
-    var cats = S.lists.categories.slice().sort(function (a, b) { return a.order - b.order; });
+    var rtype = r.type || 'Expenses';
+    var cats = S.lists.categories.filter(function (c) { return (c.type || 'Expenses') === rtype; }).sort(function (a, b) { return a.order - b.order; });
     var opt = function (list, val, label) { return list.map(function (x) { var v = typeof x === 'string' ? x : x.name; return '<option value="' + esc(v) + '"' + (v === val ? ' selected' : '') + '>' + esc(label ? label(x) : v) + '</option>'; }).join(''); };
-    var isCar = r.category === S.lists.carCategory;
-    var html = '<h2>Muokkaa kirjausta</h2><div class="stack">' +
+    var isCar = rtype === 'Expenses' && r.category === S.lists.carCategory;
+    var html = '<h2>Muokkaa ' + (rtype === 'Income' ? 'tuloa' : rtype === 'Savings' ? 'säästöä' : 'ostosta') + '</h2><div class="stack">' +
       (r.error ? '<div class="banner bad">' + Icon('alert') + '<span>' + esc(r.error) + '</span></div>' : '') +
       '<label class="lbl">Summa (€)<input class="field" id="eAmount" inputmode="decimal" value="' + esc(isNaN(Number(r.amount)) ? String(r.amount) : Number(r.amount).toFixed(2).replace('.', ',')) + '"></label>' +
       '<label class="lbl">Päivä<input class="field" id="eDate" type="date" value="' + esc(r.date) + '" min="' + esc(S.lists.budgetStart) + '" max="' + addDays(today(), 31) + '"></label>' +
       '<label class="lbl">Kategoria<select class="field" id="eCat">' + opt(cats, r.category, function (c) { return c.label; }) + '</select></label>' +
       '<label class="lbl" id="eCarWrap"' + (isCar ? '' : ' hidden') + '>Auton kulutyyppi<select class="field" id="eCar"><option value="">–</option>' + opt(S.lists.carTypes, r.carType) + '</select></label>' +
-      '<label class="lbl">Kauppa<input class="field" id="eShop" maxlength="60" value="' + esc(r.shop || '') + '"></label>' +
-      '<label class="lbl">Maksutili<select class="field" id="eAcc">' + opt(S.lists.accounts, r.account, accountLabel) + '</select></label>' +
+      (rtype === 'Expenses' ? '<label class="lbl">Kauppa<input class="field" id="eShop" maxlength="60" value="' + esc(r.shop || '') + '"></label>' : '') +
+      '<label class="lbl">' + TYPES[rtype].account + '<select class="field" id="eAcc">' + opt(S.lists.accounts, r.account, accountLabel) + '</select></label>' +
       '<label class="lbl">Kommentti<input class="field" id="eNote" maxlength="200" value="' + esc(r.note || '') + '"></label>' +
       '<div class="actions"><button type="button" class="btn-danger" id="eDel">' + (queued ? 'Hylkää' : 'Poista') + '</button><button type="button" class="btn-primary" id="eSave">Tallenna</button></div>' +
       '<button type="button" class="btn-ghost" id="eCancel">Peruuta</button></div>';
     openSheet(html, function (body) {
-      $('eCat').addEventListener('change', function () { $('eCarWrap').hidden = $('eCat').value !== S.lists.carCategory; });
+      $('eCat').addEventListener('change', function () { $('eCarWrap').hidden = rtype !== 'Expenses' || $('eCat').value !== S.lists.carCategory; });
       $('eCancel').onclick = closeSheet;
       $('eSave').onclick = function () {
         var entry = {
-          id: r.id, date: $('eDate').value, type: 'Expenses', amount: $('eAmount').value.replace('.', ','), category: $('eCat').value,
-          carType: $('eCat').value === S.lists.carCategory ? $('eCar').value : '', shop: $('eShop').value.trim(), account: $('eAcc').value, note: $('eNote').value.trim()
+          id: r.id, date: $('eDate').value, type: rtype, amount: $('eAmount').value.replace('.', ','), category: $('eCat').value,
+          carType: rtype === 'Expenses' && $('eCat').value === S.lists.carCategory ? $('eCar').value : '', shop: rtype === 'Expenses' ? $('eShop').value.trim() : '', account: $('eAcc').value, note: $('eNote').value.trim()
         };
         var ea = amountValue(entry.amount);
         if (!(ea >= 0.01 && ea <= 20000)) { toast('Summan pitää olla 0,01–20 000 €.', true); return; }
@@ -402,7 +441,7 @@
       };
       $('eDel').onclick = function () {
         if (queued) { Queue.drop(r.qid); closeSheet(); renderAll(); toast('Kirjaus hylätty.'); return; }
-        $('sheetBody').innerHTML = '<h2>Poistetaanko kirjaus?</h2><p class="muted">' + esc(eur(r.amount, true) + ' · ' + ((category(r.category) || {}).label || r.category) + ' · ' + dayLabel(r.date)) +
+        $('sheetBody').innerHTML = '<h2>Poistetaanko kirjaus?</h2><p class="muted">' + esc(eur(r.amount, true) + ' · ' + ((category(r.category, rtype) || {}).label || r.category) + ' · ' + dayLabel(r.date)) +
           '</p><p class="muted small">Kirjaus merkitään poistetuksi. Se ei katoa taulukosta, mutta sitä ei enää lasketa.</p>' +
           '<div class="actions"><button type="button" class="btn-ghost" id="dNo">Peruuta</button><button type="button" class="btn-danger" id="dYes">Poista</button></div>';
         $('dNo').onclick = closeSheet;
@@ -459,6 +498,12 @@
 
   // ------------------------------------------------------------------ events
   function bind() {
+    $('types').addEventListener('click', function (e) {
+      var b = e.target.closest('[data-type]'); if (!b || b.dataset.type === S.form.type) return;
+      S.form.type = b.dataset.type; S.form.category = ''; S.form.carType = ''; S.form.shop = ''; S.form.custom = false;
+      S.form.account = S.me ? Store.get(accountKey(S.form.type), '') : '';
+      renderAll();
+    });
     $('amount').addEventListener('input', onAmountInput);
     $('amount').addEventListener('keydown', function (e) { if (e.key === 'Enter') e.target.blur(); });
     $('note').addEventListener('input', function () { S.form.note = $('note').value; });
@@ -473,6 +518,7 @@
       var t = e.target.closest('button'); if (!t) return;
       if (t.dataset.more) return moreCategories();
       S.form.category = S.form.category === t.dataset.cat ? '' : t.dataset.cat;
+      if (S.form.type !== 'Expenses') renderType();
       S.form.carType = '';
       renderCats(); renderCarTypes(); renderMonth(); renderSave();
     });
@@ -520,7 +566,7 @@
     var cache = Store.get('bq:cache', null);
     if (cache && cache.lists) {
       S.me = cache.me; S.lists = cache.lists; S.usage = cache.usage || {}; S.month = cache.month; S.recent = cache.recent || []; S.loadedAt = cache.at || 0;
-      if (S.me) S.form.account = Store.get('bq:account:' + S.me.name, '');
+      if (S.me) S.form.account = Store.get(accountKey('Expenses'), '');
     }
     renderAll();
     Auth.start(function () {

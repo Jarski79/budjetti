@@ -112,6 +112,18 @@ input::placeholder { color: var(--faint); }
 .cat-line b { color: var(--text-2); font-weight: 600; }
 .cat-line .over { color: var(--bad); }
 
+/* ------------------------------------------------------------ type switch */
+.seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 4px; background: var(--card); border-radius: 999px; }
+.seg button {
+  height: 40px; border: 0; border-radius: 999px; background: transparent; color: var(--muted);
+  font-family: var(--body); font-size: 14px; font-weight: 600; transition: background .2s, color .2s;
+}
+.seg button[aria-checked="true"] { background: var(--accent); color: var(--on-accent); }
+.seg button[data-type="Income"][aria-checked="true"] { background: #7FE0D0; }
+.seg button[data-type="Savings"][aria-checked="true"] { background: var(--lilac); }
+.bonus-note { font-size: 12px; color: var(--muted); }
+.row.savings .row-amount { color: var(--lilac); }
+
 /* ------------------------------------------------------------ amount */
 .amount-wrap { display: flex; flex-direction: column; align-items: center; gap: 4px; padding: 4px 0; }
 .amount-row { display: flex; align-items: baseline; gap: 6px; }

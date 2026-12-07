@@ -169,12 +169,22 @@
         ['Autolaina', 'Autolaina', 'loan'], ['Ruoka kotiin', 'Ruoka tilattuna', 'truck'], ['Matkat', 'Matkat', 'plane'], ['Lahjat', 'Lahjat', 'gift'],
         ['Velat', 'Velat', 'card'], ['Harrastukset', 'Harrastukset', 'star'], ['Lemmikki', 'Lemmikki', 'paw'], ['Puhelin ja netti', 'Puhelin & netti', 'phone'],
         ['Herkut', 'Herkut', 'glass']
-      ].map(function (c, i) { return { name: c[0], label: c[1], icon: c[2], order: i + 1 }; }),
+      ].map(function (c, i) { return { name: c[0], type: 'Expenses', label: c[1], icon: c[2], order: i + 1 }; }).concat([
+        { name: 'Minun palkka', type: 'Income', label: 'Minun palkka', icon: 'dots', order: 30 },
+        { name: 'Puolison palkka', type: 'Income', label: 'Puolison palkka', icon: 'dots', order: 31 },
+        { name: 'Tuet', type: 'Income', label: 'Tuet', icon: 'dots', order: 32 },
+        { name: 'Muut tulot', type: 'Income', label: 'Muut tulot', icon: 'dots', order: 33 },
+        { name: 'S-Bonus', type: 'Income', label: 'S-Bonus', icon: 'dots', order: 34 },
+        { name: 'Tuottotili', type: 'Savings', label: 'Tuottotili', icon: 'dots', order: 40 },
+        { name: 'Rahastot', type: 'Savings', label: 'Rahastot', icon: 'dots', order: 41 },
+        { name: 'Muut säästöt', type: 'Savings', label: 'Muut säästöt', icon: 'dots', order: 42 }
+      ]),
       accounts: ['Käteinen', 'Ruokatili', 'Laskutili', 'Oma tili', 'Luottokortti Finnair', 'Luottokortti S-Pankki', 'Luottokortti OP'],
       shops: ['K-Market', 'S-Market', 'Lidl', 'Prisma'],
       carTypes: ['Lataus', 'Huolto', 'Renkaat', 'Pysäköinti', 'Muu'],
       carCategory: 'Auto',
-      budgetStart: '2026-12-01'
+      budgetStart: '2026-12-01',
+      bonusCategory: 'S-Bonus'
     },
     budget: { 'Ruokaostokset': 600, 'Asuminen': 1200, 'Auto': 120, 'Ravintolat': 150, 'Viihde': 60, 'Terveys': 50, 'Muut menot': 150, 'Vakuutukset': 300, 'Autolaina': 550, 'Ruoka kotiin': 350, 'Matkat': 300, 'Lahjat': 40, 'Velat': 900, 'Harrastukset': 80, 'Lemmikki': 120, 'Puhelin ja netti': 60, 'Herkut': 80 },
     data: function () {
@@ -184,6 +194,7 @@
       var stamp = function (n) { return new Date(Date.now() - n * 86400000).toISOString(); };
       var day = function (n) { var x = new Date(t.getFullYear(), t.getMonth(), Math.max(1, t.getDate() - n), 12); return x.toISOString().slice(0, 10); };
       d = { entries: [
+        { id: uuid(), date: day(6), type: 'Income', category: 'Minun palkka', amount: 2100, shop: '', note: '', account: 'Oma tili', carType: '', author: 'Minä', created: stamp(6) },
         { id: uuid(), date: day(0), type: 'Expenses', category: 'Ruokaostokset', amount: 86.4, shop: 'Prisma', note: '', account: 'Ruokatili', carType: '', author: 'Puoliso', created: stamp(0) },
         { id: uuid(), date: day(1), type: 'Expenses', category: 'Auto', amount: 45, shop: '', note: 'Kotilataus', account: 'Laskutili', carType: 'Lataus', author: 'Minä', created: stamp(1) },
         { id: uuid(), date: day(2), type: 'Expenses', category: 'Ravintolat', amount: 38.5, shop: 'Muu', note: 'Lounas', account: 'Luottokortti OP', carType: '', author: 'Minä', created: stamp(2) },
@@ -196,8 +207,8 @@
       var d = this.data();
       var month = new Date().toISOString().slice(0, 7);
       var budget = this.budget;
-      var cats = this.lists.categories.map(function (c) {
-        var spent = d.entries.filter(function (e) { return !e.deleted && e.category === c.name && e.date.slice(0, 7) === month; })
+      var cats = this.lists.categories.filter(function (c) { return c.type === 'Expenses'; }).map(function (c) {
+        var spent = d.entries.filter(function (e) { return !e.deleted && (e.type || 'Expenses') === 'Expenses' && e.category === c.name && e.date.slice(0, 7) === month; })
           .reduce(function (a, e) { return a + e.amount; }, 0);
         return { name: c.name, budget: budget[c.name] || 0, spent: Math.round(spent * 100) / 100 };
       });
@@ -205,9 +216,12 @@
         ok: true, me: { name: 'Minä' },
         month: (function () {
           var spent = Math.round(cats.reduce(function (a, c) { return a + c.spent; }, 0) * 100) / 100;
-          var income = 2100, savings = 3;   // demo: one salary in, the other still to come
+          var mine = d.entries.filter(function (e) { return !e.deleted && e.date.slice(0, 7) === month; });
+          var sum = function (f) { return Math.round(mine.filter(f).reduce(function (a, e) { return a + e.amount; }, 0) * 100) / 100; };
+          var income = sum(function (e) { return e.type === 'Income'; });
+          var savings = sum(function (e) { return e.type === 'Savings' || (e.type === 'Income' && e.category === 'S-Bonus'); });
           return { month: month, budget: cats.reduce(function (a, c) { return a + c.budget; }, 0), spent: spent, income: income, savings: savings,
-            available: Math.round((income - spent - savings) * 100) / 100, incomeBudget: 5400, incomeLeft: 3300, categories: cats };
+            available: Math.round((income - spent - savings) * 100) / 100, incomeBudget: 5400, incomeLeft: Math.max(0, 5400 - income), savingsBudget: 200, categories: cats };
         })(),
         recent: d.entries.filter(function (e) { return !e.deleted; }).sort(function (a, b) { return String(b.created).localeCompare(String(a.created)); }).slice(0, 5)
           .map(function (e) { return Object.assign({}, e, { own: e.author === 'Minä', canEdit: e.author === 'Minä' }); })
@@ -225,7 +239,7 @@
           if (action === 'add' || action === 'update') {
             var amount = Number(String(e.amount).replace(',', '.'));
             if (!(amount >= 0.01 && amount <= 20000)) return ok({ ok: false, code: 'invalid', message: 'Tarkista kirjaus.', details: ['Summan pitää olla 0,01–20000 €.'] });
-            var row = Object.assign({}, e, { amount: Math.round(amount * 100) / 100, type: 'Expenses' });
+            var row = Object.assign({}, e, { amount: Math.round(amount * 100) / 100, type: e.type || 'Expenses' });
             var old = d.entries.find(function (x) { return x.id === e.id; });
             if (action === 'add') {
               if (old) return ok(self.state({ duplicate: true }));

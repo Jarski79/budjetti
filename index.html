@@ -45,7 +45,7 @@
   <header class="top">
     <div>
       <span id="today" class="muted small"></span>
-      <h1 class="title">Uusi ostos</h1>
+      <h1 class="title" id="title">Uusi ostos</h1>
     </div>
     <button id="userBtn" class="user-pill" type="button" aria-haspopup="dialog">
       <span id="userInitial" class="avatar"></span><span id="userName"></span>
@@ -55,6 +55,12 @@
   <div id="banner" class="banner" hidden></div>
 
   <section id="monthCard" class="card month" aria-live="polite"></section>
+
+  <div id="types" class="seg" role="radiogroup" aria-label="Kirjauksen tyyppi">
+    <button type="button" role="radio" data-type="Expenses" aria-checked="true">Meno</button>
+    <button type="button" role="radio" data-type="Income" aria-checked="false">Tulo</button>
+    <button type="button" role="radio" data-type="Savings" aria-checked="false">Säästö</button>
+  </div>
 
   <div class="amount-wrap">
     <label for="amount" class="muted small">Summa</label>
@@ -71,14 +77,14 @@
     <div id="carTypes" class="chips reveal" role="radiogroup" aria-label="Auton kulutyyppi" hidden></div>
   </section>
 
-  <section class="block">
+  <section class="block" id="shopBlock">
     <span class="muted small">Kauppa</span>
     <div id="shops" class="chips" role="radiogroup" aria-label="Kauppa"></div>
     <input id="customShop" class="field reveal" maxlength="60" placeholder="Kaupan nimi" autocomplete="off" hidden>
   </section>
 
   <section class="block">
-    <span class="muted small">Maksettu tililtä</span>
+    <span class="muted small" id="accountLabel">Maksettu tililtä</span>
     <div id="accounts" class="chips scroller" role="radiogroup" aria-label="Maksutili"></div>
   </section>
 
