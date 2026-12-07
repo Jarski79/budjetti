@@ -589,7 +589,16 @@
     });
     // on the local preview the offline cache is only used with ?sw, so edits show up straight away
     if ('serviceWorker' in navigator && (location.protocol === 'https:' || /[?&]sw\b/.test(location.search))) {
-      navigator.serviceWorker.register('sw.js').catch(function () { /* app still works online */ });
+      // when a new version takes over, reload once so the new screens show at once (not when it is the first install)
+      var hadController = !!navigator.serviceWorker.controller, reloading = false;
+      navigator.serviceWorker.addEventListener('controllerchange', function () {
+        if (!hadController || reloading || Queue.busy) return;
+        reloading = true;
+        location.reload();
+      });
+      navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then(function (reg) {
+        document.addEventListener('visibilitychange', function () { if (document.visibilityState === 'visible') reg.update().catch(function () { }); });
+      }).catch(function () { /* app still works online */ });
     }
   }
 
