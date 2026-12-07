@@ -148,7 +148,7 @@
       list.forEach(function (item) {
         chain = chain.then(function () {
           if (stop) return;
-          var payload = item.action === 'delete' ? { id: item.id } : { entry: item.entry };
+          var payload = item.action === 'delete' ? { id: item.id } : item.action === 'adjust' ? { account: item.account, balance: item.balance, id: item.id } : { entry: item.entry };
           return request(item.action, payload).then(function (data) {
             if (data.ok || data.code === 'notfound' && item.action === 'delete') { self.drop(item.qid); if (data.ok) onData(data); }
             else self.patch(item.qid, { error: data.message + (data.details && data.details.length ? ' ' + data.details.join(' ') : '') });
@@ -179,7 +179,7 @@
         { name: 'Rahastot', type: 'Savings', label: 'Rahastot', icon: 'dots', order: 41 },
         { name: 'Muut säästöt', type: 'Savings', label: 'Muut säästöt', icon: 'dots', order: 42 }
       ]),
-      accounts: ['Käteinen', 'Ruokatili', 'Laskutili', 'Oma tili', 'Luottokortti Finnair', 'Luottokortti S-Pankki', 'Luottokortti OP'],
+      accounts: ['Ruokatili', 'Laskutili', 'VS-Tili', 'Oma tili', 'Puolison tili', 'Luottokortti Finnair', 'Luottokortti OP'],
       shops: ['K-Market', 'S-Market', 'Lidl', 'Prisma'],
       carTypes: ['Lataus', 'Huolto', 'Renkaat', 'Pysäköinti', 'Muu'],
       carCategory: 'Auto',
@@ -193,7 +193,7 @@
       var t = new Date();
       var stamp = function (n) { return new Date(Date.now() - n * 86400000).toISOString(); };
       var day = function (n) { var x = new Date(t.getFullYear(), t.getMonth(), Math.max(1, t.getDate() - n), 12); return x.toISOString().slice(0, 10); };
-      d = { entries: [
+      d = { starts: { 'Ruokatili': [420, stamp(1)], 'Laskutili': [1200, stamp(1)], 'Oma tili': [310, stamp(1)], 'Luottokortti OP': [-120, stamp(1)] }, entries: [
         { id: uuid(), date: day(6), type: 'Income', category: 'Minun palkka', amount: 2100, shop: '', note: '', account: 'Oma tili', carType: '', author: 'Minä', created: stamp(6) },
         { id: uuid(), date: day(0), type: 'Expenses', category: 'Ruokaostokset', amount: 86.4, shop: 'Prisma', note: '', account: 'Ruokatili', carType: '', author: 'Puoliso', created: stamp(0) },
         { id: uuid(), date: day(1), type: 'Expenses', category: 'Auto', amount: 45, shop: '', note: 'Kotilataus', account: 'Laskutili', carType: 'Lataus', author: 'Minä', created: stamp(1) },
@@ -212,8 +212,25 @@
           .reduce(function (a, e) { return a + e.amount; }, 0);
         return { name: c.name, budget: budget[c.name] || 0, spent: Math.round(spent * 100) / 100 };
       });
+      var kinds = { 'Ruokatili': 'Käyttötili', 'Laskutili': 'Laskutili', 'VS-Tili': 'Velkatili', 'Oma tili': 'Palkkatili', 'Puolison tili': 'Palkkatili', 'Luottokortti Finnair': 'Luottokortti', 'Luottokortti OP': 'Luottokortti' };
+      var starts = d.starts || {};
+      var balances = this.lists.accounts.map(function (name) {
+        var s = starts[name];
+        if (!s) return { name: name, kind: kinds[name] || 'Tili', balance: null, since: '' };
+        var bal = s[0];
+        d.entries.forEach(function (e) {
+          if (e.deleted || String(e.created) <= s[1]) return;
+          var a = Number(e.amount) || 0, ty = e.type || 'Expenses';
+          if (ty === 'Expenses' && e.account === name) bal -= a;
+          if (ty === 'Income' && e.account === name && e.category !== 'S-Bonus') bal += a;
+          if (ty === 'Savings' && e.account === name) bal -= a;
+          if (ty === 'Transfer') { if (e.account === name) bal -= a; if (e.toAccount === name) bal += a; }
+          if (ty === 'Adjustment' && e.account === name) bal += a;
+        });
+        return { name: name, kind: kinds[name] || 'Tili', balance: Math.round(bal * 100) / 100, since: s[1] };
+      });
       var out = {
-        ok: true, me: { name: 'Minä' },
+        ok: true, me: { name: 'Minä' }, balances: balances, mainAccount: 'Ruokatili',
         month: (function () {
           var spent = Math.round(cats.reduce(function (a, c) { return a + c.spent; }, 0) * 100) / 100;
           var mine = d.entries.filter(function (e) { return !e.deleted && e.date.slice(0, 7) === month; });
@@ -239,7 +256,8 @@
           if (action === 'add' || action === 'update') {
             var amount = Number(String(e.amount).replace(',', '.'));
             if (!(amount >= 0.01 && amount <= 20000)) return ok({ ok: false, code: 'invalid', message: 'Tarkista kirjaus.', details: ['Summan pitää olla 0,01–20000 €.'] });
-            var row = Object.assign({}, e, { amount: Math.round(amount * 100) / 100, type: e.type || 'Expenses' });
+            if (e.type === 'Transfer' && (!e.toAccount || e.toAccount === e.account)) return ok({ ok: false, code: 'invalid', message: 'Tarkista kirjaus.', details: ['Valitse tili, jolle raha siirtyy.'] });
+            var row = Object.assign({}, e, { amount: Math.round(amount * 100) / 100, type: e.type || 'Expenses', category: e.type === 'Transfer' ? 'Siirto' : e.category });
             var old = d.entries.find(function (x) { return x.id === e.id; });
             if (action === 'add') {
               if (old) return ok(self.state({ duplicate: true }));
@@ -248,6 +266,15 @@
               if (!old || old.deleted) return ok({ ok: false, code: 'notfound', message: 'Kirjausta ei löytynyt.' });
               Object.assign(old, row);
             }
+          }
+          if (action === 'adjust') {
+            var target = Number(String(payload.balance).replace(',', '.'));
+            var kindsA = { 'Luottokortti Finnair': 1, 'Luottokortti OP': 1 };
+            if (kindsA[payload.account]) target = -Math.abs(target);
+            d.starts = d.starts || {};
+            var cur = (self.state().balances.find(function (b) { return b.name === payload.account; }) || {}).balance;
+            if (cur === null || cur === undefined) d.starts[payload.account] = [target, new Date().toISOString()];
+            else if (Math.abs(target - cur) > 0.005) d.entries.push({ id: payload.id, date: new Date().toISOString().slice(0, 10), type: 'Adjustment', category: 'Saldokorjaus', amount: Math.round((target - cur) * 100) / 100, account: payload.account, toAccount: '', author: 'Minä', created: new Date().toISOString() });
           }
           if (action === 'delete') {
             var t = d.entries.find(function (x) { return x.id === payload.id; });

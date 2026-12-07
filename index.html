@@ -60,6 +60,7 @@
     <button type="button" role="radio" data-type="Expenses" aria-checked="true">Meno</button>
     <button type="button" role="radio" data-type="Income" aria-checked="false">Tulo</button>
     <button type="button" role="radio" data-type="Savings" aria-checked="false">Säästö</button>
+    <button type="button" role="radio" data-type="Transfer" aria-checked="false">Siirto</button>
   </div>
 
   <div class="amount-wrap">
@@ -71,7 +72,7 @@
     <span id="amountHint" class="hint" aria-live="polite"></span>
   </div>
 
-  <section class="block">
+  <section class="block" id="catBlock">
     <div class="block-head"><span class="muted small">Kategoria</span><span id="catHint" class="muted small"></span></div>
     <div id="cats" class="cats" role="radiogroup" aria-label="Kategoria"></div>
     <div id="carTypes" class="chips reveal" role="radiogroup" aria-label="Auton kulutyyppi" hidden></div>
@@ -86,6 +87,11 @@
   <section class="block">
     <span class="muted small" id="accountLabel">Maksettu tililtä</span>
     <div id="accounts" class="chips scroller" role="radiogroup" aria-label="Maksutili"></div>
+  </section>
+
+  <section class="block" id="toBlock" hidden>
+    <span class="muted small">Mille tilille</span>
+    <div id="toAccounts" class="chips scroller" role="radiogroup" aria-label="Kohdetili"></div>
   </section>
 
   <section class="block two">
@@ -108,6 +114,35 @@
   </section>
   <p class="foot muted small" id="foot"></p>
 </main>
+
+<!-- Tilit -->
+<main id="accountsView" class="app" hidden>
+  <header class="top">
+    <div>
+      <span class="muted small" id="accToday"></span>
+      <h1 class="title">Tilit</h1>
+    </div>
+  </header>
+  <section id="mainAccountCard" class="card hero"></section>
+  <section class="block">
+    <span class="muted small">Tilit</span>
+    <div id="accountList" class="acc-grid"></div>
+  </section>
+  <section class="block" id="cardBlock">
+    <span class="muted small">Luottokortit</span>
+    <div id="cardList" class="acc-list"></div>
+  </section>
+  <section class="block">
+    <span class="muted small">Tämä kuukausi</span>
+    <div id="monthSummary" class="card month-sum"></div>
+  </section>
+  <p class="foot muted small">Napauta tiliä, niin voit asettaa sen saldon pankin mukaan.</p>
+</main>
+
+<nav id="tabbar" class="tabbar" hidden>
+  <button type="button" data-view="app" aria-current="page"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span>Kirjaa</span></button>
+  <button type="button" data-view="accountsView"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h16a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM3 7l12-4v4M16 13.5h.01"/></svg><span>Tilit</span></button>
+</nav>
 
 <div id="sheetBack" class="sheet-back" hidden></div>
 <section id="sheet" class="sheet" role="dialog" aria-modal="true" hidden>

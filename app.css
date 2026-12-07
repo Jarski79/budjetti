@@ -112,8 +112,49 @@ input::placeholder { color: var(--faint); }
 .cat-line b { color: var(--text-2); font-weight: 600; }
 .cat-line .over { color: var(--bad); }
 
+/* ------------------------------------------------------------ tabs and accounts view */
+.app { padding-bottom: calc(96px + var(--safe-bottom)); }
+.tabbar {
+  position: fixed; z-index: 15; left: 50%; transform: translateX(-50%); bottom: calc(14px + var(--safe-bottom));
+  display: flex; gap: 6px; padding: 6px; border-radius: 999px; background: rgba(27, 30, 40, .86);
+  backdrop-filter: blur(14px); -webkit-backdrop-filter: blur(14px); border: 1px solid var(--line); box-shadow: 0 12px 40px rgba(0, 0, 0, .45);
+}
+.tabbar button {
+  height: 48px; min-width: 120px; padding: 0 18px; border: 0; border-radius: 999px; background: transparent; color: var(--muted);
+  display: flex; align-items: center; justify-content: center; gap: 8px; font-weight: 600; font-size: 14px;
+}
+.tabbar button svg { width: 20px; height: 20px; }
+.tabbar button[aria-current="page"] { background: var(--accent); color: var(--on-accent); }
+.hero { padding: 18px; display: flex; flex-direction: column; gap: 6px; background: linear-gradient(140deg, #232741 0%, var(--card) 60%); }
+.hero .big { font-family: var(--display); font-size: 40px; font-weight: 700; letter-spacing: -1px; color: var(--accent); line-height: 1.05; }
+.hero .big.over { color: var(--bad); }
+.acc-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.acc {
+  text-align: left; border: 1px solid var(--line); background: var(--card); border-radius: 18px; padding: 14px; color: var(--text);
+  display: flex; flex-direction: column; gap: 6px; min-height: 96px; transition: transform .12s, border-color .2s;
+}
+.acc:active { transform: scale(.97); }
+.acc .acc-top { display: flex; align-items: center; gap: 8px; color: var(--muted); font-size: 12px; }
+.acc .acc-top svg { width: 16px; height: 16px; }
+.acc .acc-name { font-size: 14px; font-weight: 600; color: var(--text-2); }
+.acc .acc-bal { font-family: var(--display); font-size: 22px; font-weight: 700; margin-top: auto; }
+.acc .acc-bal.neg { color: var(--bad); }
+.acc .acc-bal.unset { font-family: var(--body); font-size: 13px; font-weight: 500; color: var(--warn); }
+.acc.main { border-color: color-mix(in srgb, var(--accent) 55%, var(--line)); }
+.acc-list { display: flex; flex-direction: column; gap: 10px; }
+.acc-row { width: 100%; display: flex; align-items: center; gap: 12px; padding: 14px; border-radius: 16px; border: 1px solid var(--line); background: var(--card); color: var(--text); text-align: left; }
+.acc-row .row-icon { color: var(--lilac); }
+.acc-row .grow { flex: 1; min-width: 0; display: flex; flex-direction: column; gap: 2px; }
+.acc-row .debt { font-family: var(--display); font-size: 17px; font-weight: 700; }
+.acc-row .debt.has { color: var(--warn); }
+.month-sum { padding: 16px 18px; display: flex; flex-direction: column; gap: 10px; }
+.sum-row { display: flex; justify-content: space-between; font-size: 14px; color: var(--muted); }
+.sum-row b { color: var(--text-2); font-weight: 600; font-family: var(--display); }
+.big-input { font-family: var(--display); font-size: 34px; font-weight: 700; height: 64px; text-align: right; }
+.row.transfer .row-amount { color: var(--muted); }
+
 /* ------------------------------------------------------------ type switch */
-.seg { display: grid; grid-template-columns: repeat(3, 1fr); gap: 4px; padding: 4px; background: var(--card); border-radius: 999px; }
+.seg { display: grid; grid-template-columns: repeat(4, 1fr); gap: 4px; padding: 4px; background: var(--card); border-radius: 999px; }
 .seg button {
   height: 40px; border: 0; border-radius: 999px; background: transparent; color: var(--muted);
   font-family: var(--body); font-size: 14px; font-weight: 600; transition: background .2s, color .2s;
@@ -121,6 +162,7 @@ input::placeholder { color: var(--faint); }
 .seg button[aria-checked="true"] { background: var(--accent); color: var(--on-accent); }
 .seg button[data-type="Income"][aria-checked="true"] { background: #7FE0D0; }
 .seg button[data-type="Savings"][aria-checked="true"] { background: var(--lilac); }
+.seg button[data-type="Transfer"][aria-checked="true"] { background: #FFB86B; }
 .bonus-note { font-size: 12px; color: var(--muted); }
 .row.savings .row-amount { color: var(--lilac); }
 

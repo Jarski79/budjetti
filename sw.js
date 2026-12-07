@@ -1,6 +1,6 @@
 /* Offline-tuki: äpin omat tiedostot ja fontit välimuistiin. Rajapinnan pyyntöjä ei koskaan tallenneta.
  * Äpin tiedostot haetaan ensin verkosta (uusin versio heti), välimuistista vain jos verkko ei vastaa. */
-var VERSION = 'budjetti-v4';
+var VERSION = 'budjetti-v5';
 var SHELL = ['./', 'index.html', 'app.css', 'app.js', 'api.js', 'icons.js', 'config.js', 'manifest.webmanifest',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 var NETWORK_TIMEOUT = 3500;
