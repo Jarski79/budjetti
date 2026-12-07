@@ -1,5 +1,5 @@
 /* Offline-tuki: äpin omat tiedostot ja fontit välimuistiin. Rajapinnan pyyntöjä ei koskaan tallenneta. */
-var VERSION = 'budjetti-v1';
+var VERSION = 'budjetti-v2';
 var SHELL = ['./', 'index.html', 'app.css', 'app.js', 'api.js', 'icons.js', 'config.js', 'manifest.webmanifest',
   'icons/icon-192.png', 'icons/icon-512.png', 'icons/apple-touch-icon.png'];
 

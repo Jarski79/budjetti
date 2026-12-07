@@ -132,10 +132,23 @@
     var spent = S.month.spent + p.total, budget = S.month.budget, left = budget - spent;
     var pct = budget > 0 ? Math.min(100, spent / budget * 100) : 0;
     var m = parseIso(S.month.month + '-01').getMonth();
-    var html = '<div class="month-head"><span class="muted small">' + MONTHS[m] + '</span>' +
-      '<span class="muted small">' + (left >= 0 ? 'jäljellä <strong>' + eur(left) + '</strong>' : 'yli <strong class="over">' + eur(-left) + '</strong>') + '</span></div>' +
-      '<div class="month-total">' + eur(spent) + ' <span>/ ' + eur(budget) + '</span></div>' +
-      '<div class="bar' + (left < 0 ? ' over' : '') + '"><i style="width:' + pct.toFixed(1) + '%"></i></div>';
+    var html;
+    if (typeof S.month.available === 'number') {
+      // real money in hand this month: income received − expenses − savings (queued purchases included)
+      var avail = S.month.available - p.total;
+      html = '<div class="month-head"><span class="muted small">' + MONTHS[m] + '</span>' +
+        '<span class="muted small">' + (left >= 0 ? 'budjettia jäljellä <strong>' + eur(left) + '</strong>' : 'budjetti ylittyi <strong class="over">' + eur(-left) + '</strong>') + '</span></div>' +
+        '<div class="avail"><span class="avail-label">Rahaa käytettävissä</span><span class="avail-value' + (avail < 0 ? ' over' : '') + '">' + eur(avail) + '</span></div>' +
+        '<div class="flow"><span>Tulot <b>' + eur(S.month.income) + '</b></span><span>Menot <b>' + eur(spent) + '</b></span><span>Säästöt <b>' + eur(S.month.savings) + '</b></span></div>' +
+        (S.month.incomeLeft > 0 ? '<div class="coming">' + Icon('clock') + '<span>Tuloja vielä tulossa <b>' + eur(S.month.incomeLeft) + '</b></span></div>' : '') +
+        '<div class="bar-label"><span>Menot ' + eur(spent) + ' / ' + eur(budget) + '</span><span>' + Math.round(pct) + ' %</span></div>' +
+        '<div class="bar' + (left < 0 ? ' over' : '') + '"><i style="width:' + pct.toFixed(1) + '%"></i></div>';
+    } else {
+      html = '<div class="month-head"><span class="muted small">' + MONTHS[m] + '</span>' +
+        '<span class="muted small">' + (left >= 0 ? 'jäljellä <strong>' + eur(left) + '</strong>' : 'yli <strong class="over">' + eur(-left) + '</strong>') + '</span></div>' +
+        '<div class="month-total">' + eur(spent) + ' <span>/ ' + eur(budget) + '</span></div>' +
+        '<div class="bar' + (left < 0 ? ' over' : '') + '"><i style="width:' + pct.toFixed(1) + '%"></i></div>';
+    }
     var c = S.form.category && S.month.categories.find(function (x) { return x.name === S.form.category; });
     if (c) {
       var cs = c.spent + (p.byCat[c.name] || 0), cl = c.budget - cs, cp = c.budget > 0 ? Math.min(100, cs / c.budget * 100) : (cs > 0 ? 100 : 0);

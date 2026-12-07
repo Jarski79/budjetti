@@ -89,6 +89,16 @@ input::placeholder { color: var(--faint); }
 .month-head strong { color: var(--accent); font-weight: 600; }
 .month-head strong.over { color: var(--bad); }
 .month-total { font-family: var(--display); font-size: 22px; font-weight: 600; }
+.avail { display: flex; flex-direction: column; gap: 0; }
+.avail-label { font-size: 13px; color: var(--muted); }
+.avail-value { font-family: var(--display); font-size: 34px; font-weight: 700; letter-spacing: -1px; color: var(--accent); line-height: 1.1; }
+.avail-value.over { color: var(--bad); }
+.flow { display: flex; gap: 14px; flex-wrap: wrap; font-size: 13px; color: var(--muted); }
+.flow b { color: var(--text-2); font-weight: 600; }
+.coming { display: flex; align-items: center; gap: 8px; font-size: 13px; color: var(--muted); background: var(--card-2); border-radius: 12px; padding: 8px 10px; }
+.coming svg { width: 16px; height: 16px; flex: none; color: var(--lilac); }
+.coming b { color: var(--text-2); font-weight: 600; }
+.bar-label { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin-top: 2px; }
 .month-total span { color: var(--faint); font-weight: 500; }
 .bar { height: 10px; background: var(--line); border-radius: 999px; overflow: hidden; }
 .bar > i {

@@ -203,7 +203,12 @@
       });
       var out = {
         ok: true, me: { name: 'Minä' },
-        month: { month: month, budget: cats.reduce(function (a, c) { return a + c.budget; }, 0), spent: Math.round(cats.reduce(function (a, c) { return a + c.spent; }, 0) * 100) / 100, categories: cats },
+        month: (function () {
+          var spent = Math.round(cats.reduce(function (a, c) { return a + c.spent; }, 0) * 100) / 100;
+          var income = 2100, savings = 3;   // demo: one salary in, the other still to come
+          return { month: month, budget: cats.reduce(function (a, c) { return a + c.budget; }, 0), spent: spent, income: income, savings: savings,
+            available: Math.round((income - spent - savings) * 100) / 100, incomeBudget: 5400, incomeLeft: 3300, categories: cats };
+        })(),
         recent: d.entries.filter(function (e) { return !e.deleted; }).sort(function (a, b) { return String(b.created).localeCompare(String(a.created)); }).slice(0, 5)
           .map(function (e) { return Object.assign({}, e, { own: e.author === 'Minä', canEdit: e.author === 'Minä' }); })
       };
